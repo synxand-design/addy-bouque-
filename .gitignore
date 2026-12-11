@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+out/
+
+# production
+build/
+
+# env files (never commit secrets)
+.env
+.env.local
+.env.*.local
+
+# NOTE: public/ MUST be committed — the generated sprite PNGs are served
+# from there in production. Do NOT add public/ to this file.
+
+# typescript / caches
+*.tsbuildinfo
+next-env.d.ts
+
+# local data store (file-based DB used in dev without Postgres)
+data/
+
+# unused raw asset cutouts & agent metadata
+public/raw/
+.agents/
+skills-lock.json
+
+# logs
+*.log
