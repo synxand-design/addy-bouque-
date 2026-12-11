@@ -1,5 +1,4 @@
-import { db } from "@/db";
-import { creations } from "@/db/schema";
+import { creations, db, ensureDbReady } from "@/db";
 import { eq, sql } from "drizzle-orm";
 import { BOUQUET_STYLE_IDS, DEFAULT_BOUQUET_STYLE, DEFAULT_RIBBON, RIBBON_IDS } from "./catalog";
 import { OCCASIONS } from "./occasions";
@@ -7,6 +6,7 @@ import type { BouquetStyleId, CreationData, OccasionId, RibbonId, SavedCreation 
 
 export async function loadCreation(id: string, countView = false, mediaAsUrls = false): Promise<SavedCreation | null> {
   if (!id || id.length > 40) return null;
+  await ensureDbReady();
   const rows = await db.select().from(creations).where(eq(creations.id, id)).limit(1);
   const row = rows[0];
   if (!row) return null;

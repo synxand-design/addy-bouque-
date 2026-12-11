@@ -1,5 +1,4 @@
-import { db } from "@/db";
-import { creations } from "@/db/schema";
+import { creations, db, ensureDbReady } from "@/db";
 import { BOUQUET_STYLE_IDS, DEFAULT_BOUQUET_STYLE, DEFAULT_RIBBON, RIBBON_IDS } from "@/lib/catalog";
 import { OCCASIONS } from "@/lib/occasions";
 import type { CreationData, OccasionId, PlacedItem } from "@/lib/types";
@@ -42,6 +41,7 @@ function sanitizeItems(items: unknown): PlacedItem[] {
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureDbReady();
     const body = (await req.json()) as Partial<CreationData>;
     const occasion = (body.occasion && OCCASIONS[body.occasion as OccasionId] ? body.occasion : "bouquet") as OccasionId;
     const photos = Array.isArray(body.photos)
@@ -96,6 +96,10 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: "Could not allocate id" }, { status: 500 });
   } catch (err) {
     console.error("create failed", err);
-    return Response.json({ error: "Failed to save creation" }, { status: 500 });
+    const msg = err instanceof Error ? err.message : "Failed to save creation";
+    const safeMsg = /DATABASE_URL|connect|timeout|ECONNREFUSED|ENOTFOUND|password|ssl/i.test(msg)
+      ? msg
+      : "Failed to save creation";
+    return Response.json({ error: safeMsg }, { status: 500 });
   }
 }

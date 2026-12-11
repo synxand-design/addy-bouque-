@@ -9,19 +9,28 @@
  */
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { randomBytes } from "crypto";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const FILE_PATH = path.join(DATA_DIR, "creations.json");
-
-fs.mkdirSync(DATA_DIR, { recursive: true });
+function getPaths() {
+  const cwdData = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
+  try {
+    fs.mkdirSync(cwdData, { recursive: true });
+    return { dir: cwdData, file: path.join(/*turbopackIgnore: true*/ cwdData, "creations.json") };
+  } catch {
+    const tmpData = path.join(/*turbopackIgnore: true*/ os.tmpdir(), "bloomly-data");
+    fs.mkdirSync(tmpData, { recursive: true });
+    return { dir: tmpData, file: path.join(/*turbopackIgnore: true*/ tmpData, "creations.json") };
+  }
+}
 
 let cache: any[] | null = null;
 
 function load(): any[] {
   try {
-    const raw = fs.readFileSync(FILE_PATH, "utf8");
+    const { file } = getPaths();
+    const raw = fs.readFileSync(file, "utf8");
     cache = JSON.parse(raw);
   } catch {
     cache = [];
@@ -30,7 +39,8 @@ function load(): any[] {
 }
 
 function save(rows: any[]) {
-  fs.writeFileSync(FILE_PATH, JSON.stringify(rows, null, 2));
+  const { file } = getPaths();
+  fs.writeFileSync(file, JSON.stringify(rows, null, 2));
   cache = rows;
 }
 

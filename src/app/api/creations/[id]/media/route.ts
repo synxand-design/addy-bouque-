@@ -1,5 +1,4 @@
-import { db } from "@/db";
-import { creations } from "@/db/schema";
+import { creations, db, ensureDbReady } from "@/db";
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 
@@ -15,6 +14,7 @@ function decodeDataUrl(dataUrl: string): { mime: string; bytes: Buffer } | null 
 
 /** Streams a stored photo or the music track for a creation. */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  await ensureDbReady();
   const { id } = await ctx.params;
   const type = req.nextUrl.searchParams.get("type");
   const index = Number(req.nextUrl.searchParams.get("i") || 0);

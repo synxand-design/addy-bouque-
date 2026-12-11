@@ -189,9 +189,26 @@ export default function Builder({ occasion }: { occasion: OccasionDef }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch("/api/creations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to save");
+      const payload = JSON.stringify(data);
+      const res = await fetch("/api/creations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+      });
+      const text = await res.text();
+      let json: { id?: string; error?: string } | null = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+      if (!res.ok) {
+        if (res.status === 413) {
+          throw new Error("Your photos or MP3 file are too large to upload together (server limit ~4.5MB). Try a shorter/smaller MP3 or fewer photos.");
+        }
+        throw new Error(json?.error || (text && !text.startsWith("<") ? text.slice(0, 180) : `Server error (${res.status})`));
+      }
+      if (!json?.id) throw new Error("Server did not return a share link id");
       setSavedId(json.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
