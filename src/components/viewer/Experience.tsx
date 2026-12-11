@@ -35,11 +35,29 @@ export default function Experience({ creation }: { creation: SavedCreation }) {
   const [started, setStarted] = useState(false);
   const [gate, setGate] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const wantAudioRef = useRef(false);
   const stage = flow[idx] || "final";
   const flowerAssets = useMemo(() => creation.items.filter((i) => i.kind === "flower").map((i) => i.asset), [creation.items]);
 
   const next = useCallback(() => setIdx((i) => Math.min(flow.length - 1, i + 1)), [flow.length]);
+
+  const playAudio = useCallback(() => {
+    const a = audioRef.current;
+    if (!a || !creation.music) return;
+    a.volume = 0.9;
+    a.muted = false;
+    wantAudioRef.current = true;
+    const p = a.play();
+    if (p) {
+      p.then(() => {
+        setIsPlaying(true);
+      }).catch(() => {
+        setIsPlaying(false);
+      });
+    }
+  }, [creation.music]);
 
   // Try to autoplay music; fall back to a "Tap to start" gate when blocked.
   useEffect(() => {
@@ -51,13 +69,16 @@ export default function Experience({ creation }: { creation: SavedCreation }) {
     if (!a) return;
     a.volume = 0.9;
     a.play()
-      .then(() => setStarted(true))
+      .then(() => {
+        wantAudioRef.current = true;
+        setIsPlaying(true);
+        setStarted(true);
+      })
       .catch(() => setGate(true));
   }, [creation.music]);
 
   const startWithTap = () => {
-    const a = audioRef.current;
-    a?.play().catch(() => {});
+    playAudio();
     setGate(false);
     setStarted(true);
   };
@@ -72,8 +93,15 @@ export default function Experience({ creation }: { creation: SavedCreation }) {
   const toggleMute = () => {
     const a = audioRef.current;
     if (!a) return;
+    if (a.paused && !a.muted) {
+      setMuted(false);
+      playAudio();
+      return;
+    }
     a.muted = !a.muted;
     setMuted(a.muted);
+    wantAudioRef.current = !a.muted;
+    if (!a.muted && a.paused) playAudio();
   };
 
   const replay = () => setIdx(0);
@@ -83,10 +111,33 @@ export default function Experience({ creation }: { creation: SavedCreation }) {
   const Interaction = INTERACTIONS[stage];
 
   return (
-    <div className={`fixed inset-0 overflow-hidden ${occasion.fontClass === "font-serif-display" ? "" : "font-rounded"}`} style={{ ["--accent" as string]: occasion.accent, ["--glow" as string]: occasion.accent }}>
+    <div
+      onPointerDown={() => {
+        if (started && creation.music && !muted && audioRef.current?.paused) {
+          playAudio();
+        }
+      }}
+      className={`fixed inset-0 overflow-hidden ${occasion.fontClass === "font-serif-display" ? "" : "font-rounded"}`}
+      style={{ ["--accent" as string]: occasion.accent, ["--glow" as string]: occasion.accent }}
+    >
       <AnimatedBackground bg={bg} />
       {idx <= 1 && <PixelPetals accent={occasion.accent} dark={dark} />}
-      {creation.music && <audio ref={audioRef} src={creation.music} loop preload="auto" playsInline />}
+      {creation.music && (
+        <audio
+          ref={audioRef}
+          src={creation.music}
+          loop
+          preload="auto"
+          playsInline
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onCanPlay={() => {
+            if (wantAudioRef.current && !muted && audioRef.current?.paused) {
+              audioRef.current.play().catch(() => {});
+            }
+          }}
+        />
+      )}
 
       {/* Top bar */}
       <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between p-3" style={{ paddingTop: "max(env(safe-area-inset-top), 12px)" }}>
@@ -99,8 +150,15 @@ export default function Experience({ creation }: { creation: SavedCreation }) {
           ))}
         </div>
         {creation.music ? (
-          <button type="button" onClick={toggleMute} className={`grid h-9 w-9 place-items-center rounded-full text-sm backdrop-blur ${dark ? "bg-white/15 text-white" : "bg-white/70"}`} aria-label="Toggle music">
-            {muted ? "🔇" : "🎵"}
+          <button
+            type="button"
+            onClick={toggleMute}
+            className={`relative grid h-9 w-9 place-items-center rounded-full text-sm backdrop-blur ${dark ? "bg-white/15 text-white" : "bg-white/70"}`}
+            aria-label={muted ? "Unmute music" : isPlaying ? "Mute music" : "Play music"}
+            title={muted || !isPlaying ? "Tap to play music" : "Mute music"}
+          >
+            {started && !isPlaying && !muted && <span className="absolute inset-0 rounded-full bg-[var(--accent)]/40 anim-ring" />}
+            {muted ? "🔇" : isPlaying ? "🎵" : "▶️"}
           </button>
         ) : (
           <span className="w-9" />

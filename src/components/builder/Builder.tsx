@@ -50,7 +50,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 ];
 
 const MAX_PHOTOS = 3;
-const MAX_MUSIC_BYTES = 6 * 1024 * 1024;
+const MAX_MUSIC_BYTES = 4 * 1024 * 1024;
 
 async function compressImage(file: File): Promise<string> {
   const dataUrl: string = await new Promise((res, rej) => {
@@ -173,12 +173,14 @@ export default function Builder({ occasion }: { occasion: OccasionDef }) {
   const onMusic = (files: FileList | null) => {
     const f = files?.[0];
     if (!f) return;
-    if (!(/audio\/(mpeg|mp3)/i.test(f.type) || /\.mp3$/i.test(f.name))) return setToast("Please choose an MP3 file");
-    if (f.size > MAX_MUSIC_BYTES) return setToast("MP3 must be under 6MB — try a 30–40 second clip");
+    if (!(/audio\/(mpeg|mp3|x-mp3|x-mpeg)/i.test(f.type) || /\.mp3$/i.test(f.name))) return setToast("Please choose an MP3 file");
+    if (f.size > MAX_MUSIC_BYTES) return setToast("MP3 must be under 4MB — try a 30–60 second clip");
     const r = new FileReader();
     r.onload = () => {
       let url = String(r.result);
-      if (!url.startsWith("data:audio/")) url = url.replace(/^data:[^;]*;/, "data:audio/mpeg;");
+      if (!url.startsWith("data:audio/mpeg;")) {
+        url = url.replace(/^data:[^;]*;/, "data:audio/mpeg;");
+      }
       update({ music: url, musicName: f.name });
     };
     r.readAsDataURL(f);
