@@ -9,8 +9,15 @@ const globalForDb = globalThis as typeof globalThis & {
   __bloomlyPgSchemaPromise?: Promise<void>;
 };
 
+const isLocalDb = !databaseUrl || /@(localhost|127\.0\.0\.1)(:|\/)/i.test(databaseUrl) || /sslmode=disable/i.test(databaseUrl);
+
 const pool = databaseUrl
-  ? globalForDb.__bloomlyPgPool ?? new Pool({ connectionString: databaseUrl })
+  ? globalForDb.__bloomlyPgPool ??
+    new Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      ssl: isLocalDb ? undefined : { rejectUnauthorized: false },
+    })
   : null;
 
 if (pool && process.env.NODE_ENV !== "production") {
